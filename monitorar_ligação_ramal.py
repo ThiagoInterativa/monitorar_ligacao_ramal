@@ -509,11 +509,19 @@ with tab_mensal:
             st.dataframe(resumo)
 
             status_unicos = resumo["status"].fillna("Sem Status").unique()
-            mapa_vermelho = {st_nome: "#d62728" for st_nome in status_unicos}
+            mapa_cores = {}
+            for st_nome in status_unicos:
+                st_lower = str(st_nome).lower()
+                if "atendid" in st_lower:
+                    mapa_cores[st_nome] = "#2ca02c"
+                elif "recus" in st_lower or "fila" in st_lower:
+                    mapa_cores[st_nome] = "#d62728"
+                else:
+                    mapa_cores[st_nome] = "#f39c12"
 
             fig = px.bar(
                 resumo, x="tecnico", y="quantidade", color="status",
-                color_discrete_map=mapa_vermelho,
+                color_discrete_map=mapa_cores,
                 title="Volume de Atendimentos e Ocorrências por Técnico", barmode="group"
             )
             st.plotly_chart(fig, use_container_width=True)
