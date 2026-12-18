@@ -508,8 +508,12 @@ with tab_mensal:
             resumo = df_mes.groupby(["tecnico", "status"]).size().reset_index(name="quantidade")
             st.dataframe(resumo)
 
+            status_unicos = resumo["status"].fillna("Sem Status").unique()
+            mapa_vermelho = {st_nome: "#d62728" for st_nome in status_unicos}
+
             fig = px.bar(
                 resumo, x="tecnico", y="quantidade", color="status",
+                color_discrete_map=mapa_vermelho,
                 title="Volume de Atendimentos e Ocorrências por Técnico", barmode="group"
             )
             st.plotly_chart(fig, use_container_width=True)
