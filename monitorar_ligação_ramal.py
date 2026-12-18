@@ -2,9 +2,9 @@
 Auditoria PABX Evence (Versão Cruzada Completa)
 ================================================
 Cruza dados de:
-  - API de CDR (/api/v1/cdr)
-  - Relatório Web Sintético (/cdr/pesquisar)
-  - Relatório Web de Recusas na P.A. (/callcenter/relatorios/recusa-pa)
+- API de CDR (/api/v1/cdr)
+- Relatório Web Sintético (/cdr/pesquisar)
+- Relatório Web de Recusas na P.A. (/callcenter/relatorios/recusa-pa)
 Monta a linha do tempo unificada e ordenada por cronologia para qualquer número de telefone.
 """
 
@@ -469,10 +469,10 @@ with tab_busca:
                 st.markdown(f"""
                 ---
                 #### {icone} — `{row['data_hora']}` (Fonte: `{origem_fonte.upper()}`)
-                * **Cliente (Origem):** `{row['numero_origem']}`
-                * **Destino / Atendente / Técnico:** `{row['tecnico'] or 'N/A'}` (Ramal: `{row['ramal_destino'] or 'N/A'}`)
-                * **Status:** `{status_txt}` | **Duração:** `{row['duracao']}`
-                * *Call ID:* `{row['call_id']}`
+- **Cliente (Origem):** `{row['numero_origem']}`
+- **Destino / Atendente / Técnico:** `{row['tecnico'] or 'N/A'}` (Ramal: `{row['ramal_destino'] or 'N/A'}`)
+- **Status:** `{status_txt}` | **Duração:** `{row['duracao']}`
+- *Call ID:* `{row['call_id']}`
                 """)
             
             st.markdown("---")
@@ -484,27 +484,35 @@ with tab_busca:
 
 with tab_mensal:
     st.subheader("Fechamento Mensal e Estatísticas por Técnico")
-    mes_filtro = st.text_input("Mês (Ex: 2026-07)", "2026-07")
-    
-    query = "SELECT * FROM chamadas"
-    params = ()
-    if mes_filtro:
-        query += " WHERE data_hora LIKE ?"
-        params = (f"%{mes_filtro}%",)
-        
-    df_mes = pd.read_sql_query(query, conn, params=params)
+    mes_filtro = st.text_input("Mês (Ex: 2026-07)", "2026-07").strip()
+
+    df_mes = pd.read_sql_query("SELECT * FROM chamadas", conn)
 
     if df_mes.empty:
         st.warning("Nenhum dado encontrado para o período.")
     else:
-        resumo = df_mes.groupby(["tecnico", "status"]).size().reset_index(name="quantidade")
-        st.dataframe(resumo)
+        dt_iso = pd.to_datetime(df_mes["data_hora"], format="%Y-%m-%d %H:%M:%S", errors="coerce")
+        dt_br_hifen = pd.to_datetime(df_mes["data_hora"], format="%d-%m-%Y %H:%M:%S", errors="coerce")
+        dt_br_barra = pd.to_datetime(df_mes["data_hora"], format="%d/%m/%Y %H:%M:%S", errors="coerce")
+        dt_fallback = pd.to_datetime(df_mes["data_hora"], errors="coerce", dayfirst=True)
 
-        fig = px.bar(
-            resumo, x="tecnico", y="quantidade", color="status",
-            title="Volume de Atendimentos e Ocorrências por Técnico", barmode="group"
-        )
-        st.plotly_chart(fig, use_container_width=True)
+        dt_normalizada = dt_iso.fillna(dt_br_hifen).fillna(dt_br_barra).fillna(dt_fallback)
+        df_mes["ano_mes"] = dt_normalizada.dt.strftime("%Y-%m")
 
-        csv = df_mes.to_csv(index=False).encode("utf-8")
-        st.download_button("📥 Baixar CSV Consolidado", csv, "auditoria_mensal.csv", "text/csv")
+        if mes_filtro:
+            df_mes = df_mes[df_mes["ano_mes"] == mes_filtro]
+
+        if df_mes.empty:
+            st.warning("Nenhum dado encontrado para o período.")
+        else:
+            resumo = df_mes.groupby(["tecnico", "status"]).size().reset_index(name="quantidade")
+            st.dataframe(resumo)
+
+            fig = px.bar(
+                resumo, x="tecnico", y="quantidade", color="status",
+                title="Volume de Atendimentos e Ocorrências por Técnico", barmode="group"
+            )
+            st.plotly_chart(fig, use_container_width=True)
+
+            csv = df_mes.to_csv(index=False).encode("utf-8")
+            st.download_button("📥 Baixar CSV Consolidado", csv, "auditoria_mensal.csv", "text/csv")
